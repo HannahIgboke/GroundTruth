@@ -1,0 +1,232 @@
+# Real decisions and conventions from LangChain's public history.
+#
+# Every entry is backed by a commit, pull request, release announcement,
+# migration guide or the project's own AGENTS.md (see `evidence`). Rationales
+# are summaries in our own words of what those sources say. Dates are the
+# dates of the commits or announcements that made the change.
+# Loaded with:
+#   groundtruth --store stores/langchain.rl seed seeds/langchain.yaml
+
+decisions:
+  # --- Pydantic: a bridge, then a full move to Pydantic 2 -------------------
+  - id: dec:lc-pydantic-v1-bridge
+    title: Keep Pydantic 1 internally behind a pydantic_v1 bridge
+    rationale: >-
+      When Pydantic 2 came out, many of LangChain's own dependencies still
+      pinned Pydantic below 2. The team added a pydantic_v1 namespace so the
+      code kept using Pydantic 1 internally while working with either version
+      installed, as the first step towards full Pydantic 2 support.
+    status: active
+    date: "2023-08-14"
+    about: [pydantic, libs/core/langchain_core/utils/pydantic.py]
+    chose: [pydantic_v1 bridge]
+    decided_by: Eugene Yurtsev
+    source: seeded from public history (PR #9123)
+    evidence:
+      - url: https://github.com/langchain-ai/langchain/pull/9123
+        title: "PR #9123: Create pydantic v1 namespace, add partial compatibility for pydantic v2"
+
+  - id: dec:lc-pydantic-2
+    title: Use Pydantic 2 everywhere and drop Pydantic 1
+    rationale: >-
+      Pydantic 1 reached end of life in June 2024. LangChain 0.3 moved every
+      package to Pydantic 2 internally, so user code no longer needs bridges
+      like langchain_core.pydantic_v1, and mixing pydantic.v1 objects with
+      LangChain APIs is discouraged. The pydantic_v1 folder was later deleted
+      from langchain-core.
+    status: active
+    date: "2024-09-16"
+    about: [pydantic, libs/core/langchain_core/utils/pydantic.py]
+    chose: [Pydantic 2]
+    rejected: [Pydantic 1, pydantic.v1, langchain_core.pydantic_v1]
+    supersedes: dec:lc-pydantic-v1-bridge
+    source: seeded from public history (LangChain v0.3 announcement, PR #33374)
+    evidence:
+      - url: https://blog.langchain.com/announcing-langchain-v0-3
+        title: "Announcing LangChain v0.3"
+      - url: https://python.langchain.com/docs/versions/v0_3
+        title: "LangChain v0.3 release notes"
+      - url: https://github.com/langchain-ai/langchain/pull/33374
+        title: "PR #33374: delete pydantic_v1/ from langchain-core"
+
+  # --- Agents: LangGraph prebuilt, then create_agent -------------------------
+  - id: dec:lc-agents-langgraph-prebuilt
+    title: Build agents with LangGraph's create_react_agent instead of AgentExecutor
+    rationale: >-
+      Before LangChain 1.0 the recommended way to build an agent was the
+      prebuilt create_react_agent from LangGraph, rather than the older
+      AgentExecutor and initialize_agent helpers.
+    status: active
+    date: "2024-09 (approx., LangChain v0.3)"
+    about: [create_agent]
+    chose: [create_react_agent]
+    rejected: [AgentExecutor, initialize_agent]
+    source: seeded from public history (LangChain v1 migration guide)
+    evidence:
+      - url: https://docs.langchain.com/oss/python/migrate/langchain-v1
+        title: "LangChain v1 migration guide: prior to v1.0, create_react_agent was recommended"
+
+  - id: dec:lc-create-agent
+    title: Make create_agent the standard way to build agents
+    rationale: >-
+      A revamped agent landed in the langchain package, handling structured
+      output inside the main model and tool loop instead of an extra model
+      call, and was renamed create_agent. In 1.0 it replaces LangGraph's
+      create_react_agent, with a simpler interface and middleware for
+      customisation. Legacy agent and chain deprecations now point to it.
+    status: active
+    date: "2025-09-02"
+    about: [create_agent, libs/langchain_v1/langchain/agents/factory.py]
+    chose: [create_agent, middleware]
+    rejected: [create_react_agent, AgentExecutor, initialize_agent]
+    supersedes: dec:lc-agents-langgraph-prebuilt
+    decided_by: Sydney Runkle
+    source: seeded from public history (PRs #32705, #32789, #37164; v1 release notes)
+    evidence:
+      - url: https://github.com/langchain-ai/langchain/pull/32705
+        title: "PR #32705: revamped create_react_agent in langchain.agents"
+      - url: https://github.com/langchain-ai/langchain/pull/32789
+        title: "PR #32789: rename create_react_agent to create_agent"
+      - url: https://docs.langchain.com/oss/python/releases/langchain-v1
+        title: "LangChain v1 release notes: create_agent"
+      - url: https://github.com/langchain-ai/langchain/pull/37164
+        title: "PR #37164: retarget classic deprecations to create_agent"
+
+  # --- LangChain 1.0: a lean package, legacy code in langchain-classic --------
+  - id: dec:lc-v1-lean-package
+    title: Keep the langchain package lean; move legacy chains to langchain-classic
+    rationale: >-
+      LangChain 1.0 narrows the langchain package to the building blocks for
+      agents: models, messages, tools and create_agent. Legacy chains such as
+      LLMChain, retrievers, the indexing API and hub moved to a separate
+      langchain-classic package, so existing code keeps working without
+      weighing down the new one.
+    status: active
+    date: "2025-10-04"
+    about: [libs/langchain_v1/pyproject.toml, libs/langchain_v1/langchain/__init__.py, create_agent, init_chat_model]
+    chose: [langchain-classic for legacy code]
+    rejected: [LLMChain, legacy chains in langchain]
+    decided_by: Eugene Yurtsev
+    source: seeded from public history (PRs #32166, #33256; LangChain 1.0 announcement)
+    evidence:
+      - url: https://github.com/langchain-ai/langchain/pull/32166
+        title: "PR #32166: LangChain v1 scaffolding"
+      - url: https://github.com/langchain-ai/langchain/pull/33256
+        title: "PR #33256: rename to langchain-classic"
+      - url: https://www.langchain.com/blog/langchain-langgraph-1dot0
+        title: "LangChain and LangGraph 1.0 announcement"
+
+  - id: dec:lc-no-breaking-until-2
+    title: No breaking changes until 2.0
+    rationale: >-
+      LangChain 1.0 is the first major stable release and comes with a
+      commitment to no breaking changes until 2.0. Deprecated classic APIs
+      therefore stay until 2.0.0, with warnings that name their replacement.
+    status: active
+    date: "2025-10-17"
+    about: [libs/core/pyproject.toml, libs/langchain_v1/pyproject.toml]
+    chose: [stable 1.x API]
+    rejected: [breaking changes in 1.x]
+    source: seeded from public history (1.0 release, PR #37164)
+    evidence:
+      - url: https://changelog.langchain.com/announcements/ann_j9EkbzqXXeNod
+        title: "LangChain 1.0 now generally available"
+      - url: https://github.com/langchain-ai/langchain/pull/37164
+        title: "PR #37164: removal targets moved to 2.0.0"
+
+  # --- Supported Python versions follow end of life ---------------------------
+  - id: dec:lc-drop-python-3-8
+    title: Drop Python 3.8
+    rationale: Python 3.8 reached end of life in October 2024, so LangChain 0.3 stopped supporting it.
+    status: active
+    date: "2024-09-16"
+    about: [libs/core/pyproject.toml, libs/langchain_v1/pyproject.toml]
+    chose: [Python 3.9+]
+    rejected: [Python 3.8]
+    source: seeded from public history (LangChain v0.3 announcement)
+    evidence:
+      - url: https://blog.langchain.com/announcing-langchain-v0-3
+        title: "Announcing LangChain v0.3"
+
+  - id: dec:lc-drop-python-3-9
+    title: Drop Python 3.9 for LangChain 1.0
+    rationale: Python 3.9 reaches end of life in October 2025, so it was dropped ahead of the v1 alpha.
+    status: active
+    date: "2025-08-26"
+    about: [libs/core/pyproject.toml, libs/langchain_v1/pyproject.toml]
+    chose: [Python 3.10+]
+    rejected: [Python 3.9]
+    supersedes: dec:lc-drop-python-3-8
+    decided_by: Sydney Runkle
+    source: seeded from public history (PR #32704)
+    evidence:
+      - url: https://github.com/langchain-ai/langchain/pull/32704
+        title: "PR #32704: drop Python 3.9 to prep for v1"
+
+  - id: dec:lc-require-python-3-11
+    title: Require Python 3.11 or newer
+    rationale: >-
+      Python 3.10 reached end of life, so langchain-core and langchain removed
+      it and now require Python 3.11 or newer. A follow-up removed the
+      compatibility code that 3.10 had needed.
+    status: active
+    date: "2026-11-11"
+    about: [libs/core/pyproject.toml, libs/langchain_v1/pyproject.toml]
+    chose: [Python 3.11+]
+    rejected: [Python 3.10, Python 3.9]
+    supersedes: dec:lc-drop-python-3-9
+    decided_by: Christophe Bornet
+    source: seeded from public history (PRs #41267, #41301, #41860)
+    evidence:
+      - url: https://github.com/langchain-ai/langchain/pull/41267
+        title: "PR #41267: remove EOL Python 3.10 support from core"
+      - url: https://github.com/langchain-ai/langchain/pull/41301
+        title: "PR #41301: remove EOL Python 3.10 from langchain"
+      - url: https://github.com/langchain-ai/langchain/pull/41860
+        title: "PR #41860: cleanups after Python 3.10 removal"
+
+conventions:
+  - id: conv:lc-stable-public-interfaces
+    text: Keep public interfaces stable; never change an exported function's signature without flagging it as breaking (! in the PR title).
+    applies_to: [repo]
+    source: seeded from AGENTS.md
+    evidence:
+      - url: https://github.com/langchain-ai/langchain/blob/master/AGENTS.md
+        title: "AGENTS.md: Maintain stable public interfaces"
+  - id: conv:lc-tests-for-every-change
+    text: Every new feature or bug fix needs unit tests, and unit tests make no network calls.
+    applies_to: [repo]
+    source: seeded from AGENTS.md
+    evidence:
+      - url: https://github.com/langchain-ai/langchain/blob/master/AGENTS.md
+        title: "AGENTS.md: Testing requirements"
+  - id: conv:lc-type-hints-docstrings
+    text: All Python code has type hints and return types, and public functions have Google-style docstrings.
+    applies_to: [repo]
+    source: seeded from AGENTS.md
+    evidence:
+      - url: https://github.com/langchain-ai/langchain/blob/master/AGENTS.md
+        title: "AGENTS.md: Code quality standards"
+  - id: conv:lc-conventional-commits
+    text: PR and commit titles follow Conventional Commits with a scope, for example fix(core) or feat(langchain).
+    applies_to: [repo]
+    source: seeded from AGENTS.md
+    evidence:
+      - url: https://github.com/langchain-ai/langchain/blob/master/AGENTS.md
+        title: "AGENTS.md: PR and commit titles"
+  - id: conv:lc-no-new-dependencies
+    text: Do not add new dependencies unless strictly required, and justify any you add.
+    applies_to: [repo]
+    source: seeded from AGENTS.md
+    evidence:
+      - url: https://github.com/langchain-ai/langchain/blob/master/AGENTS.md
+        title: "AGENTS.md: Dependency management"
+
+demo:
+  presets:
+    - [Bring back LLMChain, create_agent, Build the new summary feature with LLMChain instead of create_agent]
+    - [Use AgentExecutor, create_agent, Replace create_agent with AgentExecutor in the support bot]
+    - [Use pydantic.v1 models, pydantic, Use pydantic.v1 models for the new tool schemas]
+    - [Support Python 3.10 again, libs/core/pyproject.toml, Bring back Python 3.10 support]
+    - [Change init_chat_model, init_chat_model, ""]
+  why: [pydantic, agent, python, LLMChain, classic]

@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groundtruth · check a change before you make it</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%23111827'/><circle cx='16' cy='16' r='5' fill='%23f59e0b'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#111827; --ink2:#374151; --muted:#6b7280; --line:#e5e7eb; --paper:#fafaf7; --card:#fff;
+  --bad:#dc2626; --badbg:#fef2f2; --badline:#fecaca; --badink:#991b1b;
+  --warn:#d97706; --warnbg:#fffbeb; --warnline:#fde68a; --warnink:#92400e;
+  --good:#059669; --goodbg:#ecfdf5; --goodline:#a7f3d0; --goodink:#065f46;
+  --code:#2563eb; --test:#7c3aed; --old:#9ca3af;
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans)}
+a{color:#1d4ed8} a:hover{color:#1e3a8a}
+button{font-family:inherit}
+header{display:flex;align-items:center;gap:18px;padding:12px 22px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.brand i{width:16px;height:16px;border-radius:50%;background:var(--ink);box-shadow:inset 0 0 0 5px var(--ink),inset 0 0 0 8px #f59e0b}
+.project{font-size:14px;color:#4b5563}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:10px}
+nav button{border:0;background:none;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:500;color:var(--ink2);cursor:pointer}
+nav button:hover{background:#f3f4f6}
+nav button.on{background:var(--ink);color:#fff;font-weight:600}
+.status{margin-left:auto;font-size:13px;color:var(--muted)}
+.status b{color:var(--good)}
+main{display:flex;height:calc(100% - 62px);min-height:560px}
+aside{width:440px;flex:none;border-right:1px solid var(--line);background:var(--paper);display:flex;flex-direction:column;transition:width .2s ease}
+.aside-top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 0 22px}
+.aside-top span{font-size:13px;color:var(--muted)}
+.collapse{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:13px;color:var(--ink2);cursor:pointer;display:flex;align-items:center;gap:6px}
+.collapse:hover{border-color:var(--ink)}
+.aside-body{overflow:auto;padding:10px 22px 28px;flex:1}
+.rail{display:none;flex-direction:column;align-items:center;gap:10px;padding-top:14px}
+.rail button{writing-mode:vertical-rl;transform:rotate(180deg);border:1px solid var(--line);background:#fff;border-radius:8px;padding:12px 7px;font-size:13px;font-weight:600;color:var(--ink2);cursor:pointer}
+.rail button:hover{border-color:var(--ink)}
+main.collapsed aside{width:56px}
+main.collapsed .aside-top,main.collapsed .aside-body{display:none}
+main.collapsed .rail{display:flex}
+#stage{position:relative;flex:1;min-width:0;overflow:hidden;background:radial-gradient(circle at 1px 1px,#e5e7eb 1px,transparent 0) 0 0/22px 22px,#fff}
+#cy{position:absolute;left:0;right:0;top:84px;bottom:66px}
+.field{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.field label{font-size:15px;font-weight:600}
+.field .hint{font-size:13px;color:var(--muted)}
+input,textarea,select{width:100%;font:15px var(--sans);padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,textarea:focus,select:focus{outline:2px solid #93c5fd;outline-offset:0;border-color:#60a5fa}
+textarea{font:13px/1.5 var(--mono);min-height:150px;resize:vertical}
+.btn{margin-top:14px;width:100%;height:46px;border:0;border-radius:8px;background:var(--ink);color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.6;cursor:wait}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.chips span{font-size:13px;color:var(--muted)}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:13px;color:var(--ink2);cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.verdict{display:flex;gap:14px;align-items:flex-start;border-radius:12px;padding:16px 18px;margin-top:22px;border:1px solid}
+.verdict.high{background:var(--badbg);border-color:var(--badline)}
+.verdict.medium{background:var(--warnbg);border-color:var(--warnline)}
+.verdict.low{background:var(--goodbg);border-color:var(--goodline)}
+.verdict .big{font-size:19px;font-weight:700;line-height:1.3}
+.verdict.high .big{color:var(--badink)} .verdict.medium .big{color:var(--warnink)} .verdict.low .big{color:var(--goodink)}
+.verdict .small{font-size:14px;margin-top:4px;color:var(--ink2)}
+.verdict svg{flex:none;margin-top:2px}
+h2{font-size:16px;margin:22px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.card p{margin:0 0 6px}
+.card .against{color:#b91c1c}
+.card .meta{font-size:13px;color:var(--muted);margin-top:6px}
+.card details{margin-top:6px} .card details summary{font-size:13px;color:#4b5563;cursor:pointer}
+.card details p{font-size:14px;color:var(--ink2);margin-top:6px}
+.card.old{border-style:dashed;color:#4b5563}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile b{display:block;font-size:24px;letter-spacing:-.02em}
+.tile span{font-size:13px;color:#4b5563;line-height:1.35;display:block}
+.people{display:flex;flex-direction:column;gap:10px}
+.person{display:flex;align-items:center;gap:10px}
+.avatar{width:34px;height:34px;border-radius:50%;background:#d1fae5;color:var(--goodink);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.person .n{font-weight:600}
+.person .s{font-size:13px;color:var(--muted)}
+.more{border-top:1px solid var(--line);margin-top:22px;padding-top:12px}
+.more>summary{font-size:15px;font-weight:600;cursor:pointer;padding:4px 0}
+.more h3{font-size:14px;margin:16px 0 6px}
+.more ul{margin:0;padding-left:18px;font-size:14px;color:var(--ink2)}
+.more li{margin:3px 0}
+.mono{font:12.5px/1.55 var(--mono)}
+.codebox{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:10px 12px;font:12px/1.55 var(--mono);white-space:pre-wrap;overflow:auto;max-height:260px}
+.note{font-size:13px;color:var(--muted)}
+.pill{display:inline-block;font-size:13px;border-radius:999px;padding:3px 10px;margin:2px 4px 2px 0}
+.pill.yes{background:#dcfce7;color:#166534} .pill.no{background:#fee2e2;color:var(--badink)}
+.badge{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;margin-bottom:6px}
+.badge.cur{background:#fef3c7;color:var(--warnink)} .badge.gone{background:#f3f4f6;color:#4b5563}
+.timeline{list-style:none;margin:16px 0 0;padding:0}
+.timeline li{display:flex;gap:12px}
+.timeline .when{width:66px;flex:none;display:flex;flex-direction:column;align-items:center;font-size:13px;font-weight:700;color:#4b5563;text-align:center}
+.timeline .when i{width:2px;flex:1;background:#d1d5db;margin-top:6px}
+.timeline .card{flex:1}
+.timeline .card .t{font-weight:700;font-size:16px;margin-bottom:4px}
+.maphead{position:absolute;left:16px;top:14px;right:16px;pointer-events:none;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.maphead div{background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:10px;padding:8px 12px;pointer-events:auto}
+.maphead b{font-size:15px}
+.maphead span{font-size:13px;color:#4b5563;display:block}
+.legend{position:absolute;left:16px;bottom:14px;background:rgba(255,255,255,.95);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px 16px;max-width:calc(100% - 32px)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+#detail{position:absolute;right:16px;top:86px;width:340px;max-height:calc(100% - 110px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 8px 24px rgba(0,0,0,.08);display:none;font-size:14px}
+#detail .x{float:right;border:0;background:none;font-size:20px;line-height:1;color:var(--muted);cursor:pointer}
+#detail .kind{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+#detail .title{font-weight:700;font-size:16px;margin:2px 0 8px;word-break:break-word}
+#detail h4{font-size:13px;margin:14px 0 6px;color:var(--ink2)}
+#detail ul{margin:0;padding-left:18px}
+#detail li{margin:3px 0;word-break:break-word}
+#console{position:absolute;inset:0;overflow:auto;padding:18px;background:#fff;display:none}
+table.res{width:100%;border-collapse:collapse;font:12.5px var(--mono)}
+table.res th,table.res td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.res th{background:#f9fafb;position:sticky;top:0}
+.err{color:#b91c1c;font:13px var(--mono);white-space:pre-wrap}
+#loading{position:fixed;inset:0;background:rgba(250,250,247,.97);display:flex;align-items:center;justify-content:center;z-index:10}
+#loading .box{max-width:440px;text-align:center;padding:24px}
+#loading .spin{width:34px;height:34px;border-radius:50%;border:3px solid #e5e7eb;border-top-color:var(--ink);margin:0 auto 16px;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loading .big{font-size:18px;font-weight:700}
+#loading .small{font-size:14px;color:#4b5563;margin-top:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:900px){
+  main{flex-direction:column;height:auto}
+  aside{width:auto;border-right:0;border-bottom:1px solid var(--line)}
+  main.collapsed aside{width:auto}
+  .rail{flex-direction:row;padding:10px}
+  .rail button{writing-mode:horizontal-tb;transform:none}
+  #stage{height:70vh}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i aria-hidden="true"></i>Groundtruth</div>
+  <div class="project" id="project">Project: …</div>
+  <nav aria-label="Sections">
+    <button data-tab="check" class="on">Check a change</button>
+    <button data-tab="why">Why is it like this?</button>
+    <button data-tab="ask">Ask your own question</button>
+  </nav>
+  <div class="status" id="status">Starting…</div>
+</header>
+
+<main id="main">
+  <aside id="panel" aria-label="Controls and answers">
+    <div class="aside-top">
+      <span id="panelName">Check a change</span>
+      <button class="collapse" id="hidePanel" aria-controls="panel" title="Hide this panel to give the map more room">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Hide panel</button>
+    </div>
+    <div class="aside-body">
+
+      <section id="tab-check">
+        <div class="field">
+          <label for="target">What do you want to change?</label>
+          <input id="target" list="targets" autocomplete="off" placeholder="e.g. create_agent">
+          <datalist id="targets"></datalist>
+          <div class="hint">A library, a file or a piece of code.</div>
+        </div>
+        <div class="field">
+          <label for="proposal">What are you planning to do?</label>
+          <textarea id="proposal" rows="2" placeholder="e.g. Use AgentExecutor instead" style="font:15px/1.45 var(--sans);min-height:0;resize:vertical"></textarea>
+          <div class="hint">Optional, but it lets us check your plan against past team decisions.</div>
+        </div>
+        <button class="btn" id="go">Check my plan</button>
+        <div class="chips" id="presets"></div>
+        <div id="result" aria-live="polite"></div>
+      </section>
+
+      <section id="tab-why" hidden>
+        <div class="field">
+          <label for="topic">What are you curious about?</label>
+          <input id="topic" placeholder="e.g. agents">
+        </div>
+        <button class="btn" id="goWhy">Show the history</button>
+        <div class="chips" id="whyPresets"></div>
+        <div id="whyResult" aria-live="polite"></div>
+      </section>
+
+      <section id="tab-ask" hidden>
+        <p style="margin:14px 0 0;font-size:14px;color:var(--ink2)">For advanced users. Everything on the map lives in a graph database (Relate) running in this browser tab. You can ask it anything in <b>Cypher</b>, its question language.</p>
+        <div class="field">
+          <label for="sample">Start from an example</label>
+          <select id="sample"></select>
+        </div>
+        <div class="field">
+          <label for="cq">Your question, in Cypher</label>
+          <textarea id="cq" spellcheck="false"></textarea>
+          <div class="hint">Press Ctrl+Enter (or Cmd+Enter) to run.</div>
+        </div>
+        <button class="btn" id="run">Run</button>
+        <details class="more"><summary>What's in the map</summary>
+          <ul>
+            <li><b>Code:</b> File, Function, Test, Package (an outside library)</li>
+            <li><b>History:</b> Commit, Person</li>
+            <li><b>Decisions:</b> Decision, Option, Evidence, Convention (a team rule)</li>
+            <li><b>Links:</b> CALLS, DEFINES, USES, IMPORTS, OWNS, CO_CHANGES, ABOUT, CHOSE, REJECTED, SUPERSEDES, DECIDED_BY, BACKED_BY, PREFERS, APPLIES_TO</li>
+          </ul>
+        </details>
+      </section>
+    </div>
+    <div class="rail"><button id="showPanel" aria-controls="panel">Show panel</button></div>
+  </aside>
+
+  <div id="stage">
+    <div id="cy" role="img" aria-label="Map of the decisions, code and people connected to your change"></div>
+    <div class="maphead" id="maphead"><div><b id="mapTitle">The map</b><span id="mapHint">Read it left to right: the decisions that apply, the thing you're changing, and everything it touches.</span></div></div>
+    <div class="legend" id="legend">
+      <span><i style="border:2px solid var(--bad);background:var(--badbg)"></i>Goes against your plan</span>
+      <span><i style="border:1px solid #f59e0b;background:var(--warnbg)"></i>Decision that still applies</span>
+      <span><i style="border:1px dashed var(--old)"></i>Old decision, replaced</span>
+      <span><i style="background:var(--code)"></i>Code and files</span>
+      <span><i style="background:var(--test)"></i>Could break (tests)</span>
+      <span><i style="background:var(--good)"></i>People</span>
+      <span style="color:var(--muted)">Click any box to see more.</span>
+    </div>
+    <div id="detail" role="dialog" aria-label="Details"></div>
+    <div id="console"></div>
+  </div>
+</main>
+
+<div id="loading" role="status">
+  <div class="box">
+    <div class="spin" aria-hidden="true"></div>
+    <div class="big" id="loadBig">Loading the map…</div>
+    <div class="small" id="loadSmall">This takes a few seconds the first time. Everything runs in your browser; nothing is sent anywhere.</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+<script type="module">
+import { createEngine, loadGraph, checkChange, why, rows } from "./gt-engine.js";
+
+const params = new URLSearchParams(location.search);
+const RELATE_URL = params.get("relate") || "https://cdn.jsdelivr.net/npm/@relate/relate-wasm@1.6.0/relate.js";
+const DATA_URL = params.get("data") || "data/langchain.json";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+let db, data, Q, repo = { name: "", url: "", branch: "master" }, cy, tab = "check";
+let PRESETS = [], WHY_TOPICS = [];
+
+const SAMPLES = {
+  "Who has changed the most files": "MATCH (p:Person)-[o:OWNS]->(f:File)\nWHERE NOT f.is_test AND p.bot = false\nRETURN p.name AS person, count(f) AS files, sum(o.commits) AS changes\nORDER BY changes DESC LIMIT 15",
+  "Every decision and the code it covers": "MATCH (d:Decision)-[:ABOUT]->(t)\nRETURN d.title AS decision, d.status AS status, collect(coalesce(t.qualname, t.path, t.name)) AS covers\nORDER BY status, decision",
+  "Decisions that replaced older ones": "MATCH p = (new:Decision)-[:SUPERSEDES*1..5]->(old:Decision)\nRETURN [d IN nodes(p) | d.title] AS newest_to_oldest",
+  "Options the team said no to, and who decided": "MATCH (d:Decision)-[:REJECTED]->(o:Option)\nOPTIONAL MATCH (d)-[:DECIDED_BY]->(p:Person)\nRETURN o.name AS said_no_to, d.title AS decision, p.name AS decided_by, d.date AS date",
+  "Files that change together without importing each other": "MATCH (a:File)-[c:CO_CHANGES]->(b:File)\nWHERE NOT (a)-[:IMPORTS]-(b)\nRETURN a.path AS file, b.path AS changes_with, c.count AS times\nORDER BY times DESC LIMIT 15",
+  "Code that the most other code relies on": "MATCH (caller:Function)-[:CALLS]->(f:Function)\nWHERE NOT f.is_test\nRETURN f.path + '::' + f.qualname AS code, count(caller) AS used_by\nORDER BY used_by DESC LIMIT 15",
+  "Outside libraries the code uses": "MATCH (f:Function)-[:USES]->(p:Package)\nWHERE NOT f.is_test\nRETURN p.name AS library, count(f) AS pieces_of_code ORDER BY pieces_of_code DESC",
+  "Team rules": "MATCH (c:Convention)\nOPTIONAL MATCH (c)-[:BACKED_BY]->(e)\nRETURN c.text AS rule, collect(e.url) AS source",
+  "What is in the map": "MATCH (n:GT) UNWIND labels(n) AS l WITH l WHERE l <> 'GT'\nRETURN l AS kind, count(*) AS how_many ORDER BY how_many DESC",
+};
+
+// ---------- plain words ----------
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function when(date) {
+  const s = String(date || "");
+  const m = s.match(/^(\d{4})-(\d{2})/);
+  if (m) return `${/approx/.test(s) ? "around " : ""}${MONTHS[+m[2] - 1]} ${m[1]}`;
+  const y = s.match(/\d{4}/);
+  return y ? (/approx/.test(s) ? `around ${y[0]}` : y[0]) : "an earlier date";
+}
+const year = (date) => (String(date || "").match(/\d{4}/) || [""])[0];
+const KIND_WORDS = { Function: "Piece of code", Test: "Test", File: "File", Package: "Outside library", Person: "Person", Decision: "Team decision",
+  Superseded: "Old decision, since replaced", Conflict: "Decision your plan goes against", Option: "An option the team considered",
+  Convention: "Team rule", target: "What you're changing", TestGroup: "Tests", Repo: "Project" };
+const OUT_WORDS = { CALLS: "uses", DEFINES: "contains", USES: "uses the library", IMPORTS: "imports", IMPORTS_PACKAGE: "imports the library", OWNS: "has worked on",
+  CO_CHANGES: "often changes with", ABOUT: "is about", CHOSE: "picked", REJECTED: "said no to", SUPERSEDES: "replaced", DECIDED_BY: "was decided by",
+  BACKED_BY: "is backed by", AUTHORED: "wrote", PREFERS: "follows the rule", APPLIES_TO: "applies to", IN_REPO: "is part of", TOUCHED: "changed" };
+const IN_WORDS = { CALLS: "uses this", DEFINES: "contains this", USES: "uses this library", IMPORTS: "imports this", IMPORTS_PACKAGE: "imports this library",
+  OWNS: "has worked on this", CO_CHANGES: "often changes with this", ABOUT: "is about this", CHOSE: "picked this", REJECTED: "said no to this",
+  SUPERSEDES: "replaced this", DECIDED_BY: "was decided by this person", BACKED_BY: "points to this", AUTHORED: "wrote this",
+  PREFERS: "follows this rule", APPLIES_TO: "applies here", IN_REPO: "is part of this", TOUCHED: "changed this" };
+
+// ---------- boot ----------
+async function boot() {
+  try {
+    const t0 = performance.now();
+    $("loadBig").textContent = "Starting the graph database…";
+    const relate = await import(RELATE_URL);
+    db = await createEngine(relate);
+    $("loadBig").textContent = "Downloading the map…";
+    data = await (await fetch(DATA_URL)).json();
+    Q = data.queries;
+    $("loadBig").textContent = `Building the map of ${data.repo || "the project"}…`;
+    $("loadSmall").textContent = `${data.nodes.length.toLocaleString()} things and ${data.rels.length.toLocaleString()} links. This takes a few seconds; everything runs in your browser.`;
+    await new Promise((r) => setTimeout(r, 30));
+    const info = loadGraph(db, data);
+    const r = rows(db, "MATCH (r:Repo) RETURN r.name AS name, r.url AS url, r.branch AS branch, r.demo AS demo LIMIT 1")[0];
+    if (r) repo = { name: r.name, url: r.url || "", branch: r.branch || "master" };
+    try { const demo = JSON.parse(r?.demo || "{}"); PRESETS = demo.presets || []; WHY_TOPICS = demo.why || []; } catch { /* no presets */ }
+    if (PRESETS.length) { $("target").value = PRESETS[0][1]; $("proposal").value = PRESETS[0][2]; }
+    if (WHY_TOPICS.length) $("topic").value = WHY_TOPICS[0];
+    $("project").innerHTML = `Project: <b style="color:var(--ink)">${esc(repo.name)}</b>${repo.url ? ` · <a href="${esc(repo.url)}" target="_blank" rel="noopener">source</a>` : ""}`;
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    $("status").innerHTML = `<b>●</b> Ready · runs in your browser`;
+    $("status").title = `Relate (WebAssembly) · ${info.nodes.toLocaleString()} things · ${info.rels.toLocaleString()} links · loaded in ${secs}s`;
+    $("loading").style.display = "none";
+    fillTargets(); setupUI(); runCheck();
+  } catch (e) {
+    $("loading").querySelector(".box").innerHTML = `<div class="big">The map could not load</div><div class="err" style="margin-top:10px">${esc(e.message)}</div>
+      <div class="small">Open this page through a web server (for example <code>python -m http.server -d web</code>), not by double-clicking the file, and check your internet connection.</div>`;
+    console.error(e);
+  }
+}
+
+function fillTargets() {
+  const opts = [
+    ...rows(db, "MATCH (p:Package)<-[:USES]-() RETURN DISTINCT p.name AS v"),
+    ...rows(db, "MATCH (c:Function)-[:CALLS]->(f:Function) WHERE NOT f.is_test WITH f, count(c) AS n WHERE n >= 2 RETURN f.qualname AS v ORDER BY n DESC LIMIT 150"),
+    ...rows(db, "MATCH (f:File) WHERE NOT f.is_test RETURN f.path AS v ORDER BY v"),
+  ];
+  $("targets").innerHTML = [...new Set(opts.map((o) => o.v))].map((v) => `<option value="${esc(v)}">`).join("");
+}
+
+// ---------- panel and tabs ----------
+function setPanel(open) {
+  $("main").classList.toggle("collapsed", !open);
+  try { localStorage.setItem("gt-panel", open ? "open" : "closed"); } catch { /* storage unavailable */ }
+  setTimeout(() => { if (cy) { cy.resize(); cy.fit(undefined, 40); } }, 230);
+  (open ? $("hidePanel") : $("showPanel")).focus();
+}
+
+function setupUI() {
+  let saved = "open";
+  try { saved = localStorage.getItem("gt-panel") || "open"; } catch { /* storage unavailable */ }
+  if (saved === "closed") $("main").classList.add("collapsed");
+  $("hidePanel").onclick = () => setPanel(false);
+  $("showPanel").onclick = () => setPanel(true);
+
+  const names = { check: "Check a change", why: "Why is it like this?", ask: "Ask your own question" };
+  document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+    tab = b.dataset.tab;
+    document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
+    for (const t of ["check", "why", "ask"]) $(`tab-${t}`).hidden = t !== tab;
+    $("panelName").textContent = names[tab];
+    const ask = tab === "ask";
+    $("console").style.display = ask ? "block" : "none";
+    $("legend").style.display = ask ? "none" : "flex";
+    $("maphead").style.display = ask ? "none" : "flex";
+    $("detail").style.display = "none";
+    if ($("main").classList.contains("collapsed")) setPanel(true);
+    if (tab === "check") runCheck();
+    if (tab === "why") runWhy();
+    if (ask && !$("console").innerHTML) runCypher();
+  });
+
+  $("go").onclick = runCheck;
+  for (const id of ["target", "proposal"]) $(id).addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); runCheck(); } });
+  $("presets").innerHTML = PRESETS.length ? `<span>Try:</span>` + PRESETS.map((p, i) => `<button class="chip" data-i="${i}">${esc(p[0])}</button>`).join("") : "";
+  $("presets").onclick = (e) => { const p = PRESETS[e.target.dataset.i]; if (!p) return; $("target").value = p[1]; $("proposal").value = p[2]; runCheck(); };
+
+  $("goWhy").onclick = runWhy;
+  $("topic").addEventListener("keydown", (e) => e.key === "Enter" && runWhy());
+  $("whyPresets").innerHTML = WHY_TOPICS.length ? `<span>Try:</span>` + WHY_TOPICS.map((t) => `<button class="chip">${esc(t)}</button>`).join("") : "";
+  $("whyPresets").onclick = (e) => { if (e.target.tagName !== "BUTTON") return; $("topic").value = e.target.textContent; runWhy(); };
+
+  $("sample").innerHTML = Object.keys(SAMPLES).map((k) => `<option>${esc(k)}</option>`).join("");
+  $("sample").onchange = () => { $("cq").value = SAMPLES[$("sample").value]; runCypher(); };
+  $("cq").value = SAMPLES[Object.keys(SAMPLES)[0]];
+  $("run").onclick = runCypher;
+  $("cq").addEventListener("keydown", (e) => (e.ctrlKey || e.metaKey) && e.key === "Enter" && runCypher());
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("detail").style.display = "none"; });
+}
+
+// ---------- check a change ----------
+function runCheck() {
+  const target = $("target").value.trim(), proposal = $("proposal").value.trim();
+  if (!target) { $("result").innerHTML = `<p class="err" style="margin-top:14px">Type what you want to change first.</p>`; return; }
+  $("go").disabled = true; $("go").textContent = "Checking…";
+  setTimeout(() => {
+    try {
+      const r = checkChange(db, Q, data.depth, target, proposal || null);
+      renderCheck(r);
+      drawCheck(r);
+    } catch (e) { $("result").innerHTML = `<div class="err">${esc(e.message)}</div>`; console.error(e); }
+    $("go").disabled = false; $("go").textContent = "Check my plan";
+  }, 10);
+}
+
+const fileLink = (path, line) => repo.url ? `${repo.url}/blob/${repo.branch}/${path}${line ? `#L${line}` : ""}` : null;
+const short = (path) => String(path).split("/").slice(-2).join("/");
+const initials = (name) => String(name).split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+
+const ICONS = {
+  high: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#b91c1c" stroke-width="2" aria-hidden="true"><path d="M8.6 2h6.8L22 8.6v6.8L15.4 22H8.6L2 15.4V8.6z"/><path d="M12 8v5M12 16.5v.5"/></svg>`,
+  medium: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg>`,
+  low: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6"/></svg>`,
+};
+
+function verdict(r) {
+  const n = r.conflicts.length, s = r.summary;
+  if (n) return ["high", "Stop and talk to the team first", `Your plan goes against <b>${plural(n, "decision", "decisions")}</b> the team already made.`];
+  const tip = r.proposal ? "" : " Tip: describe your plan above to check it against past decisions.";
+  if (r.risk === "medium") return ["medium", "Go carefully", `No past decision is against it, but <b>${plural(s.dependent_functions, "other piece", "other pieces")}</b> of code rely on what you're changing.${tip}`];
+  return ["low", "Looks safe to go ahead", `No past decision is against it, and only a little other code relies on it.${tip}`];
+}
+
+function conflictCard(d, c) {
+  const verb = c.kind === "revives-rejected-option" ? "bring back" : "move away from";
+  const ev = (d.evidence || [])[0];
+  return `<div class="card">
+    <p>In <b>${esc(when(d.date))}</b> the team decided: <b>${esc(d.title)}</b>.</p>
+    <p class="against">Your plan would ${verb} <b>${esc(c.option)}</b>.</p>
+    ${d.rationale ? `<details><summary>Why they decided this</summary><p>${esc(d.rationale)}</p></details>` : ""}
+    <div class="meta">${d.decided_by?.length ? `Decided by ${esc(d.decided_by.join(", "))}` : "Team decision"}${ev ? ` · <a href="${esc(ev)}" target="_blank" rel="noopener">Read the discussion</a>` : ""}</div>
+  </div>`;
+}
+
+function smallDecision(d) {
+  const ev = (d.evidence || [])[0];
+  return `<div class="card${d.status === "superseded" ? " old" : ""}" style="padding:10px 12px">
+    <div style="font-weight:600;font-size:14px">${esc(d.title)}</div>
+    <div class="meta">${esc(when(d.date))}${d.status === "superseded" && d.superseded_by?.length ? ` · replaced by “${esc(d.superseded_by[0])}”` : ""}${ev ? ` · <a href="${esc(ev)}" target="_blank" rel="noopener">source</a>` : ""}</div>
+  </div>`;
+}
+
+function renderCheck(r) {
+  if (r.error) {
+    $("result").innerHTML = `<div class="verdict medium"><div><div class="big">Nothing found for “${esc(r.target)}”</div>
+      <div class="small">Try a library name (like <code>pydantic</code>), a piece of code (like <code>create_agent</code>) or a file path. Suggestions appear as you type.</div></div></div>`;
+    return;
+  }
+  const s = r.summary;
+  const conflictIds = new Map(r.conflicts.map((c) => [c.id, c]));
+  const [level, big, small] = verdict(r);
+  let h = `<div class="verdict ${level}">${ICONS[level]}<div><div class="big">${big}</div><div class="small">${small}</div></div></div>`;
+
+  if (r.conflicts.length) {
+    h += `<h2>Why</h2>`;
+    for (const d of r.decisions) if (conflictIds.has(d.id)) h += conflictCard(d, conflictIds.get(d.id));
+  }
+
+  const first = s.functions_changed > 0 ? [s.functions_changed, s.functions_changed === 1 ? "piece of code you'd change" : "pieces of code you'd change"]
+    : [Math.max(s.files_changed, 1), Math.max(s.files_changed, 1) === 1 ? "file you'd change" : "files you'd change"];
+  h += `<h2>How big is this change?</h2><div class="tiles">
+    <div class="tile"><b>${first[0].toLocaleString()}</b><span>${first[1]}</span></div>
+    <div class="tile"><b>${s.dependent_functions.toLocaleString()}</b><span>other ${s.dependent_functions === 1 ? "piece" : "pieces"} of code that rely on ${first[0] === 1 ? "it" : "them"}</span></div>
+    <div class="tile"><b>${s.tests_affected.toLocaleString()}</b><span>${s.tests_affected === 1 ? "test" : "tests"} to run again</span></div></div>`;
+
+  const people = [];
+  r.owners.slice(0, 3).forEach((o, i) => people.push({ name: o.name, why: i === 0 ? `Has made the most changes to this code (${o.commits})` : `Has also changed this code (${o.commits})` }));
+  for (const c of r.conflicts) for (const n of c.decided_by || []) {
+    const p = people.find((x) => x.name === n);
+    if (p) p.why += " · made a decision above"; else people.push({ name: n, why: "Made a decision above" });
+  }
+  if (people.length) {
+    h += `<h2>Who to ask</h2><div class="people">` + people.slice(0, 4).map((p) =>
+      `<div class="person"><span class="avatar" aria-hidden="true">${esc(initials(p.name))}</span><div><div class="n">${esc(p.name)}</div><div class="s">${esc(p.why)}</div></div></div>`).join("") + `</div>`;
+  }
+
+  const other = r.decisions.filter((d) => !conflictIds.has(d.id) && d.status !== "superseded");
+  const old = r.decisions.filter((d) => d.status === "superseded");
+  const quick = r.tests_to_run.slice(0, 8);
+  const deps = r.impact.filter((i) => !i.is_test).slice(0, 15);
+  h += `<details class="more"><summary>More details</summary>`;
+  if (quick.length) h += `<h3>Tests to run first</h3><p class="note" style="margin:0 0 6px">Quick tests closest to your change. Copy a line into your terminal to run it.</p>
+    <div class="codebox">${quick.map((t) => "pytest " + esc(t)).join("\n")}</div>`;
+  if (r.hidden_coupling.length) h += `<h3>Files that usually change at the same time</h3><p class="note" style="margin:0 0 6px">From the project's history. They don't call each other, but people keep editing them together.</p>
+    <ul>${r.hidden_coupling.slice(0, 6).map((c) => `<li><span class="mono">${esc(c.path)}</span> <span class="note">· changed together ${c.times} times</span></li>`).join("")}</ul>`;
+  if (r.conventions.length) h += `<h3>Team rules</h3><ul>${r.conventions.map((c) => `<li>${esc(c.text)}${c.evidence?.[0] ? ` <a href="${esc(c.evidence[0])}" target="_blank" rel="noopener" class="note">source</a>` : ""}</li>`).join("")}</ul>`;
+  if (other.length) h += `<h3>Other decisions that still apply</h3>${other.map(smallDecision).join("")}`;
+  if (old.length) h += `<h3>Older decisions, since replaced</h3>${old.map(smallDecision).join("")}`;
+  if (deps.length) h += `<h3>Code that relies on it</h3><ul>${deps.map((d) => `<li><span class="mono">${esc(d.qualname)}</span> <span class="note">· ${esc(short(d.path))} · ${d.distance === 1 ? "uses it directly" : `${d.distance} steps away`}</span></li>`).join("")}</ul>
+    ${s.dependent_functions > deps.length ? `<p class="note">…and ${(s.dependent_functions - deps.length).toLocaleString()} more.</p>` : ""}`;
+  h += `<h3>How this was worked out</h3><p class="note" style="margin:0 0 6px">These questions ran on the map, in your browser. The first one runs once per step outwards, up to ${data.depth} steps.</p>
+    <div class="codebox">${esc(Q.callers.trim())}\n\n${esc(Q.decisions.trim())}</div></details>`;
+  $("result").innerHTML = h;
+}
+
+// ---------- the map ----------
+const COLORS = { target: "#111827", Function: "#2563eb", File: "#1d4ed8", Package: "#0f766e", Test: "#7c3aed", TestGroup: "#7c3aed",
+  Person: "#059669", Decision: "#d97706", Conflict: "#dc2626", Superseded: "#9ca3af", Option: "#a16207", Convention: "#4b5563" };
+
+function ensureCy() {
+  if (cy) return cy;
+  cy = cytoscape({
+    container: $("cy"), minZoom: 0.2, maxZoom: 3,
+    style: [
+      { selector: "node", style: { "background-color": "data(color)", label: "data(label)", "font-size": 12, "font-family": "Inter,system-ui,sans-serif",
+        color: "#111827", "text-valign": "bottom", "text-margin-y": 3, width: "data(size)", height: "data(size)", "text-wrap": "ellipsis", "text-max-width": 170,
+        "text-background-color": "#fff", "text-background-opacity": 0.85, "text-background-padding": 1, "border-width": 0 } },
+      { selector: "node[kind='Function'],node[kind='Test'],node[kind='File']", style: { "font-family": "JetBrains Mono,ui-monospace,monospace", "font-size": 11.5 } },
+      { selector: "node[kind='Decision'],node[kind='Conflict'],node[kind='Superseded']", style: { shape: "round-rectangle", width: 30, height: 18, "font-size": 13, "font-weight": 600,
+        "text-valign": "center", "text-halign": "right", "text-margin-x": 6, "text-margin-y": 0, "text-max-width": 240, "text-wrap": "wrap" } },
+      { selector: "node[kind='Decision']", style: { "background-color": "#fffbeb", "border-width": 2, "border-color": "#f59e0b" } },
+      { selector: "node[kind='Conflict']", style: { "background-color": "#fef2f2", "border-width": 3, "border-color": "#dc2626", color: "#b91c1c" } },
+      { selector: "node[kind='Superseded']", style: { "background-color": "#fff", "border-width": 2, "border-style": "dashed", "border-color": "#9ca3af", color: "#4b5563" } },
+      { selector: "node[kind='Person'],node[kind='Option']", style: { "text-valign": "center", "text-halign": "right", "text-margin-x": 6, "text-margin-y": 0, "font-weight": 600 } },
+      { selector: "node[kind='File']", style: { shape: "round-tag" } },
+      { selector: "node[kind='target']", style: { "font-size": 16, "font-weight": 700, "border-width": 4, "border-color": "#f59e0b", "text-valign": "top", "text-margin-y": -6, "font-family": "Inter,system-ui,sans-serif" } },
+      { selector: "node[kind='Header']", style: { "background-opacity": 0, width: 1, height: 1, label: "data(label)", "font-size": 13, "font-weight": 700, color: "#6b7280",
+        "text-valign": "center", "text-halign": "center", "text-max-width": 400, "text-wrap": "none", "text-background-opacity": 0, events: "no", "font-family": "Inter,system-ui,sans-serif" } },
+      { selector: "edge", style: { width: 1.2, "line-color": "#cbd5e1", "target-arrow-color": "#cbd5e1", "target-arrow-shape": "triangle", "arrow-scale": 0.7, "curve-style": "bezier",
+        label: "data(label)", "font-size": 10, color: "#64748b", "text-rotation": "autorotate", "text-background-color": "#fff", "text-background-opacity": 0.9 } },
+      { selector: "edge[t='ABOUT']", style: { "line-color": "#f59e0b", "target-arrow-color": "#f59e0b", width: 1.6 } },
+      { selector: "edge[t='CONFLICT']", style: { "line-color": "#dc2626", "target-arrow-color": "#dc2626", width: 3, "line-style": "dashed" } },
+      { selector: "edge[t='SUPERSEDES']", style: { "line-color": "#9ca3af", "target-arrow-color": "#9ca3af", "line-style": "dashed", width: 2 } },
+      { selector: "edge[t='CHOSE']", style: { "line-color": "#86efac", "target-arrow-color": "#86efac", width: 2 } },
+      { selector: "edge[t='REJECTED']", style: { "line-color": "#fca5a5", "target-arrow-color": "#fca5a5", width: 2, "line-style": "dashed" } },
+      { selector: "edge[t='OWNS'],edge[t='DECIDED_BY']", style: { "line-color": "#6ee7b7", "target-arrow-color": "#6ee7b7" } },
+      { selector: "edge[t='CO_CHANGES']", style: { "line-color": "#34d399", "line-style": "dotted", width: 2, "target-arrow-shape": "none" } },
+      { selector: "edge[t='CALLS']", style: { "line-color": "#93c5fd", "target-arrow-color": "#93c5fd" } },
+      { selector: ".faded", style: { opacity: 0.15 } },
+    ],
+  });
+  cy.on("tap", "node", (e) => { if (e.target.data("kind") !== "Header") showDetail(e.target.data()); });
+  cy.on("tap", (e) => { if (e.target === cy) $("detail").style.display = "none"; });
+  cy.on("mouseover", "node", (e) => { if (e.target.data("kind") === "Header") return; cy.elements().not(e.target.closedNeighborhood()).addClass("faded"); });
+  cy.on("mouseout", "node", () => cy.elements().removeClass("faded"));
+  cy.on("mouseover", "edge", (e) => e.target.style("label", e.target.data("full")));
+  cy.on("mouseout", "edge", (e) => e.target.style("label", e.target.data("label")));
+  return cy;
+}
+
+function nodeKind(labels) {
+  for (const k of ["Decision", "Person", "Package", "File", "Option", "Convention", "Repo"]) if (labels.includes(k)) return k;
+  return labels.includes("Test") ? "Test" : "Function";
+}
+const label = (n) => {
+  if (n.qualname && !n.qualname.includes(".") && n.qualname.length <= 10) return `${n.qualname} (${String(n.path).split("/").pop()})`;
+  return n.title || n.qualname || (n.path ? short(n.path) : null) || n.name || n.text || n.id;
+};
+
+function drawGraph(ids, extraNodes, extraEdges, centerIds, decorate, layout) {
+  const c = ensureCy();
+  const nodes = rows(db, "MATCH (n:GT) WHERE n.id IN $ids RETURN n.id AS id, labels(n) AS labels, properties(n) AS p", { ids });
+  const edges = rows(db, "MATCH (a:GT)-[r]->(b:GT) WHERE a.id IN $ids AND b.id IN $ids AND type(r) <> 'TOUCHED' RETURN a.id AS s, type(r) AS t, b.id AS d", { ids });
+  const els = [];
+  for (const n of nodes) {
+    let kind = nodeKind(n.labels);
+    if (kind === "Decision" && n.p.status === "superseded") kind = "Superseded";
+    const d = { id: n.id, label: label(n.p), kind, color: COLORS[kind] || "#2563eb", size: 14, props: n.p, labels: n.labels };
+    if (centerIds.includes(n.id)) { d.kind = "target"; d.color = COLORS.target; d.size = 34; }
+    decorate?.(d);
+    els.push({ data: d });
+  }
+  for (const n of extraNodes) els.push({ data: n });
+  const seen = new Set();
+  for (const e of [...edges, ...extraEdges]) {
+    const key = `${e.s}|${e.t}|${e.d}`; if (seen.has(key)) continue; seen.add(key);
+    const words = { CONFLICT: "goes against", SUPERSEDES: "replaced" };
+    els.push({ data: { id: key, source: e.s, target: e.d, t: e.t, label: words[e.t] || "", full: words[e.t] || OUT_WORDS[e.t] || e.t.toLowerCase() } });
+  }
+  c.elements().remove();
+  c.add(els);
+  const isDec = (d) => ["Conflict", "Decision", "Superseded"].includes(d.kind);
+  const LANES = layout === "lanes"
+    ? [["PAST DECISIONS", 0], ["YOUR CHANGE", 300], ["FILES", 480], ["CODE", 670], ["COULD BREAK", 870], ["PEOPLE WHO KNOW IT", 1060]]
+    : [["DECISIONS, OLDEST FIRST", 0], ["PICKED OR SAID NO TO", 330], ["CODE IT COVERS", 560], ["WHO DECIDED", 800]];
+  const laneOf = layout === "lanes"
+    ? (d) => d.kind === "target" ? 1 : isDec(d) ? 0 : d.kind === "Person" || d.coupled ? 5 : d.kind === "File" || d.kind === "Package" ? 2 : d.changed ? 3 : 4
+    : (d) => isDec(d) ? 0 : d.kind === "Option" ? 1 : d.kind === "Person" ? 3 : 2;
+  const order = layout === "lanes" ? { Conflict: 0, Decision: 1, Superseded: 2, Person: 0, File: 1, Test: 1, TestGroup: 2 } : {};
+  const byDate = (a, b) => layout === "history" && isDec(a.data()) ? String(a.data("props")?.date).localeCompare(String(b.data("props")?.date)) : 0;
+  const byLane = LANES.map(() => []);
+  c.nodes().forEach((n) => byLane[laneOf(n.data())].push(n));
+  // empty lanes take no room; text-heavy lanes (decisions) get more
+  const xs = [];
+  let x = 0;
+  byLane.forEach((list, i) => {
+    if (!list.length) { xs.push(null); return; }
+    xs.push(x);
+    x += i === 0 ? 360 : (layout === "history" && i === 1) ? 250 : 240;
+  });
+  byLane.forEach((list, i) => {
+    list.sort((a, b) => byDate(a, b) || (order[a.data("kind")] ?? 0) - (order[b.data("kind")] ?? 0) || String(a.data("label")).localeCompare(String(b.data("label"))));
+    const gap = i === 0 ? 72 : 42;
+    list.forEach((n, j) => n.position({ x: xs[i], y: (j - (list.length - 1) / 2) * gap }));
+  });
+  const top = Math.min(...c.nodes().map((n) => n.position("y"))) - 60;
+  c.add(LANES.filter((_, i) => xs[i] !== null).map(([name], k) => {
+    const i = LANES.findIndex((l) => l[0] === name);
+    return { group: "nodes", data: { id: `lane:${k}`, label: name, kind: "Header", color: "#ffffff", size: 1 }, position: { x: xs[i], y: top }, selectable: false, grabbable: false };
+  }));
+  c.fit(undefined, 30);
+}
+
+function drawCheck(r) {
+  if (r.error) { if (cy) cy.elements().remove(); return; }
+  $("mapTitle").textContent = "The map";
+  $("mapHint").textContent = "Read it left to right: the decisions that apply, the thing you're changing, and everything it touches.";
+  const conflictIds = new Set(r.conflicts.map((c) => c.id));
+  const centers = r.resolved.map((s) => s.id);
+  const changed = r.seed_functions.filter((f) => !f.is_test).slice(0, 12).map((f) => f.id);
+  const deps = r.impact.filter((i) => !i.is_test).slice(0, 10).map((i) => i.id);
+  const tests = [...r.impact, ...r.seed_functions].filter((i) => i.is_test).sort((a, b) => (a.distance || 0) - (b.distance || 0)).slice(0, 4).map((t) => t.id);
+  const files = r.files.filter((p) => !/(^|\/)tests?\//.test(p)).slice(0, 8).map((p) => `file:${p}`);
+  const decs = r.decisions.map((d) => d.id);
+  const owners = rows(db, "MATCH (p:Person)-[:OWNS]->(f:File) WHERE f.id IN $files AND p.bot = false WITH p, count(*) AS n ORDER BY n DESC LIMIT 3 RETURN p.id AS id", { files }).map((x) => x.id);
+  const deciders = rows(db, "MATCH (d:Decision)-[:DECIDED_BY]->(p) WHERE d.id IN $decs RETURN DISTINCT p.id AS id", { decs }).map((x) => x.id);
+  const coupled = r.hidden_coupling.slice(0, 3).map((c) => `file:${c.path}`);
+  const ids = [...new Set([...centers, ...changed, ...deps, ...tests, ...files, ...decs, ...owners, ...deciders, ...coupled])];
+  const extraNodes = [], extraEdges = [];
+  const more = r.summary.tests_affected - tests.length;
+  if (more > 0) {
+    extraNodes.push({ id: "tests:more", label: `+${more.toLocaleString()} more tests`, kind: "TestGroup", color: COLORS.TestGroup, size: 24,
+      props: { note: `${r.summary.tests_affected.toLocaleString()} tests use this code, directly or through other code.` } });
+    for (const d of (deps.length ? deps : centers).slice(0, 3)) extraEdges.push({ s: "tests:more", t: "CALLS", d });
+  }
+  for (const c of r.conflicts) for (const t of centers) extraEdges.push({ s: t, t: "CONFLICT", d: c.id });
+  drawGraph(ids, extraNodes, extraEdges, centers, (d) => {
+    if (conflictIds.has(d.id)) { d.kind = "Conflict"; d.color = COLORS.Conflict; }
+    if (d.kind === "File" && coupled.includes(d.id) && !files.includes(d.id)) d.coupled = true;
+    if (changed.includes(d.id)) d.changed = true;
+  }, "lanes");
+}
+
+function showDetail(d) {
+  const p = d.props || {};
+  let h = `<button class="x" onclick="this.parentElement.style.display='none'" aria-label="Close">×</button>
+    <div class="kind">${esc(KIND_WORDS[d.kind] || d.kind)}</div><div class="title">${esc(p.title || p.qualname || p.path || p.name || p.text || d.label)}</div>`;
+  if (p.note) h += `<p>${esc(p.note)}</p>`;
+  if (p.title) {   // a decision
+    h += `<p style="margin:0 0 6px"><b>${p.status === "superseded" ? "Replaced by a later decision" : "Still applies"}</b> · ${esc(when(p.date))}</p>`;
+    if (p.rationale) h += `<p>${esc(p.rationale)}</p>`;
+  } else if (p.qualname) {
+    h += `<p style="margin:0">In <span class="mono">${esc(p.path)}</span>, line ${esc(p.line)}</p>`;
+    if (repo.url) h += `<p><a target="_blank" rel="noopener" href="${esc(fileLink(p.path, p.line))}">Open the code on GitHub</a></p>`;
+  } else if (p.path) {
+    h += `<p style="margin:0">${esc(p.loc)} lines</p>`;
+    if (repo.url) h += `<p><a target="_blank" rel="noopener" href="${esc(fileLink(p.path))}">Open the file on GitHub</a></p>`;
+  } else if (d.kind === "Person") {
+    h += `<p>${plural(p.commits || 0, "change", "changes")} to this project${p.bot ? " (an automated account)" : ""}.</p>`;
+  } else if (p.url) {
+    h += `<p><a target="_blank" rel="noopener" href="${esc(p.url)}">Open</a></p>`;
+  }
+  if (p.id) {
+    const nb = rows(db, "MATCH (n:GT {id: $id})-[r]-(m:GT) WHERE NOT type(r) IN ['TOUCHED', 'IN_REPO', 'AUTHORED'] " +
+      "WITH r, n, m, CASE type(r) WHEN 'ABOUT' THEN 0 WHEN 'DECIDED_BY' THEN 0 WHEN 'CHOSE' THEN 0 WHEN 'REJECTED' THEN 0 WHEN 'SUPERSEDES' THEN 0 " +
+      "WHEN 'OWNS' THEN 1 WHEN 'PREFERS' THEN 1 WHEN 'APPLIES_TO' THEN 1 WHEN 'BACKED_BY' THEN 1 WHEN 'CO_CHANGES' THEN 2 WHEN 'DEFINES' THEN 3 WHEN 'USES' THEN 3 ELSE 4 END AS rank " +
+      "RETURN type(r) AS t, startNode(r) = n AS out, coalesce(m.title, m.qualname, m.path, m.name, m.text) AS name, m.url AS url ORDER BY rank LIMIT 25", { id: p.id });
+    if (nb.length) h += `<h4>Connected to</h4><ul>` + nb.map((x) => {
+      const name = x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : `<b>${esc(x.name)}</b>`;
+      return x.out ? `<li>${esc(OUT_WORDS[x.t] || x.t.toLowerCase())} ${name}</li>` : `<li>${name} ${esc(IN_WORDS[x.t] || x.t.toLowerCase())}</li>`;
+    }).join("") + "</ul>";
+  }
+  $("detail").innerHTML = h;
+  $("detail").style.display = "block";
+}
+
+// ---------- why ----------
+function runWhy() {
+  const topic = $("topic").value.trim();
+  if (!topic) { $("whyResult").innerHTML = `<p class="err" style="margin-top:14px">Type a topic first.</p>`; return; }
+  const hits = why(db, Q, topic);
+  if (!hits.length) { $("whyResult").innerHTML = `<p class="note" style="margin-top:16px">No team decisions mention “${esc(topic)}” yet.</p>`; if (cy) cy.elements().remove(); return; }
+  hits.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  $("whyResult").innerHTML = `<p style="margin:20px 0 0">Here is how the team's thinking on <b>${esc(topic)}</b> changed, oldest first.</p><ol class="timeline">` + hits.map((d) => {
+    const ev = (d.evidence || [])[0];
+    return `<li><div class="when">${esc(year(d.date))}<i></i></div><div class="card${d.status === "superseded" ? " old" : ""}">
+      <span class="badge ${d.status === "superseded" ? "gone" : "cur"}">${d.status === "superseded" ? "No longer in force" : "Current decision"}</span>
+      <div class="t">${esc(d.title)}</div>
+      <p style="font-size:14px">${esc(d.rationale)}</p>
+      <div>${(d.chose || []).map((o) => `<span class="pill yes">Picked: ${esc(o)}</span>`).join("")}${(d.rejected || []).map((o) => `<span class="pill no">Said no to: ${esc(o)}</span>`).join("")}</div>
+      ${(d.superseded_by || []).map((s) => `<div class="meta">Replaced by: ${esc(s)}</div>`).join("")}
+      <div class="meta">${esc(when(d.date))}${d.decided_by?.length ? ` · decided by ${esc(d.decided_by.join(", "))}` : ""}${ev ? ` · <a href="${esc(ev)}" target="_blank" rel="noopener">Read the discussion</a>` : ""}</div>
+    </div></li>`;
+  }).join("") + `</ol><p class="note">Every decision links to the real discussion it came from.</p>`;
+  $("mapTitle").textContent = "How the decisions connect";
+  $("mapHint").textContent = "Left to right: each decision (oldest first), what it picked or said no to, the code it covers, and who decided.";
+  const decs = hits.map((d) => d.id);
+  const about = rows(db, "MATCH (d:Decision)-[:ABOUT|DECIDED_BY|CHOSE|REJECTED]->(t) WHERE d.id IN $decs RETURN DISTINCT t.id AS id", { decs }).map((x) => x.id);
+  drawGraph([...new Set([...decs, ...about])], [], [], [], null, "history");
+}
+
+// ---------- ask your own question ----------
+function runCypher() {
+  const q = $("cq").value;
+  const t0 = performance.now();
+  try {
+    const env = JSON.parse(db.execute(q, null));
+    if (env.error) throw new Error(env.error);
+    const ms = (performance.now() - t0).toFixed(0);
+    const cols = env.columns;
+    const fmt = (v) => v === null ? "<span style='color:#9ca3af'>none</span>" : esc(typeof v === "object" ? JSON.stringify(v) : v);
+    $("console").innerHTML = `<p class="note" style="margin:0 0 10px">${plural(env.rows.length, "answer", "answers")} in ${ms} ms, worked out in this browser tab.</p>
+      <table class="res"><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${env.rows.slice(0, 500).map((r) => `<tr>${cols.map((c) => `<td>${fmt(r[c])}</td>`).join("")}</tr>`).join("")}</table>`;
+  } catch (e) {
+    $("console").innerHTML = `<p style="margin:0 0 8px;font-weight:600">That question didn't work</p><div class="err">${esc(e.message)}</div>`;
+  }
+}
+
+boot();
+</script>
+</body>
+</html>

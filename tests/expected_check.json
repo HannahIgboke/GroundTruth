@@ -1,0 +1,81 @@
+[
+ {
+  "target": "create_agent",
+  "proposal": "Build the new summary feature with LLMChain instead of create_agent",
+  "summary": {
+   "functions_changed": 1,
+   "files_changed": 1,
+   "dependent_functions": 20,
+   "tests_affected": 497,
+   "files_reached": 67,
+   "active_decisions": 2,
+   "conflicts": 2
+  },
+  "conflicts": [
+   "dec:lc-create-agent",
+   "dec:lc-v1-lean-package"
+  ]
+ },
+ {
+  "target": "create_agent",
+  "proposal": "Replace create_agent with AgentExecutor in the support bot",
+  "summary": {
+   "functions_changed": 1,
+   "files_changed": 1,
+   "dependent_functions": 20,
+   "tests_affected": 497,
+   "files_reached": 67,
+   "active_decisions": 2,
+   "conflicts": 1
+  },
+  "conflicts": [
+   "dec:lc-create-agent"
+  ]
+ },
+ {
+  "target": "pydantic",
+  "proposal": "Use pydantic.v1 models for the new tool schemas",
+  "summary": {
+   "functions_changed": 242,
+   "files_changed": 62,
+   "dependent_functions": 304,
+   "tests_affected": 1565,
+   "files_reached": 182,
+   "active_decisions": 1,
+   "conflicts": 1
+  },
+  "conflicts": [
+   "dec:lc-pydantic-2"
+  ]
+ },
+ {
+  "target": "libs/core/pyproject.toml",
+  "proposal": "Bring back Python 3.10 support",
+  "summary": {
+   "functions_changed": 0,
+   "files_changed": 1,
+   "dependent_functions": 0,
+   "tests_affected": 0,
+   "files_reached": 0,
+   "active_decisions": 2,
+   "conflicts": 1
+  },
+  "conflicts": [
+   "dec:lc-require-python-3-11"
+  ]
+ },
+ {
+  "target": "init_chat_model",
+  "proposal": null,
+  "summary": {
+   "functions_changed": 1,
+   "files_changed": 1,
+   "dependent_functions": 29,
+   "tests_affected": 625,
+   "files_reached": 76,
+   "active_decisions": 1,
+   "conflicts": 0
+  },
+  "conflicts": []
+ }
+]

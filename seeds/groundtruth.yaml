@@ -1,0 +1,237 @@
+# Groundtruth's own design decisions, recorded in its own graph (.groundtruth/graph.rl).
+# These are the real calls made while building it for the Relate by Neo4j Hackathon.
+
+decisions:
+  - id: dec:gt-single-file-store
+    title: One single-file Relate store (.rl) per project, committed with the code
+    rationale: >-
+      The graph has to travel with the repository and be easy to inspect: one
+      file reviewers can download, diff in a PR and open with the Relate CLI
+      or library. A directory store spreads WAL and checkpoint files around,
+      and in-memory stores disappear when the process exits.
+    status: active
+    date: "2026-12-09"
+    about: [groundtruth/store.py, open_store]
+    chose: [single-file .rl store]
+    rejected: [directory store, in-memory store]
+    decided_by: Groundtruth team
+    source: recorded while building
+    evidence:
+      - url: https://relatedb.ai/
+        title: "Relate storage modes: memory, directory, single .rl file, markdown vault"
+
+  - id: dec:gt-json-snapshot-codec
+    title: Write stores with the JSON snapshot codec
+    rationale: >-
+      Relate's browser (wasm32) build reads only JSON or Markdown checkpoints,
+      while the native default is Parquet. Creating stores as JSON (via
+      RELATE_SNAPSHOT_FORMAT) means the committed .rl file is already in the
+      format the browser can open once bundle loading ships.
+    status: active
+    date: "2026-12-09"
+    about: [groundtruth/store.py, open_store]
+    chose: [json snapshot codec]
+    rejected: [parquet snapshot codec]
+    decided_by: Groundtruth team
+    source: recorded while building
+    evidence:
+      - url: https://github.com/relatedb/relate/blob/main/docs/api/wasm/spec.md
+        title: "Relate WASM spec: browser-openable bundles carry a JSON checkpoint"
+
+  - id: dec:gt-viewer-rebuilds-from-export
+    title: Browser viewer rebuilds the graph in Relate WASM from a JSON export
+    rationale: >-
+      Relate's docs describe RelateDb.openBundle(bytes) to open a fetched .rl
+      file in the page, but the published @relate/relate-wasm 1.6.0 and
+      relate-db 1.6.0 packages do not include it (nor clone_from_bytes). The
+      viewer therefore loads an export into an in-memory Relate database and
+      runs the same Cypher there. Switch to fetching the .rl directly when the
+      published package ships openBundle.
+    status: active
+    date: "2026-12-09"
+    about: [groundtruth/export.py, export_web, web/gt-engine.js]
+    chose: [in-memory Relate WASM loaded from export]
+    rejected: [openBundle on the committed .rl file]
+    decided_by: Groundtruth team
+    source: recorded while building
+    evidence:
+      - url: https://www.npmjs.com/package/@relate/relate-wasm
+        title: "@relate/relate-wasm 1.6.0 on npm"
+      - url: https://github.com/relatedb/relate/blob/main/docs/api/wasm/description.md
+        title: "Relate WASM description: openBundle / cloneBundle"
+
+  - id: dec:gt-hand-rolled-mcp
+    title: Hand-rolled stdio MCP server instead of the Python MCP SDK
+    rationale: >-
+      The tool surface is five tools. The Python MCP SDK just moved to 2.x and
+      renamed FastMCP to MCPServer, so depending on it would break for anyone
+      with the other major version installed. Relate's own MCP surface is
+      hand-rolled JSON-RPC for the same reason. Zero extra dependencies makes
+      the project easier for judges to run.
+    status: active
+    date: "2026-12-09"
+    about: [groundtruth/mcp_server.py, serve]
+    chose: [hand-rolled JSON-RPC over stdio]
+    rejected: [mcp python sdk]
+    decided_by: Groundtruth team
+    source: recorded while building
+    evidence:
+      - url: https://github.com/relatedb/relate/blob/main/docs/api/mcp/description.md
+        title: "Relate MCP surface: hand-rolled JSON-RPC 2.0"
+
+  - id: dec:gt-conservative-call-resolution
+    title: Resolve calls conservatively; never guess between same-named functions
+    rationale: >-
+      A blast radius that cries wolf gets ignored. Calls are linked only when
+      the target is certain (local name, import, module attribute, self.method,
+      class instantiation, or a method name unique in the repo). Ambiguous
+      calls are dropped, so the radius under-claims rather than over-claims.
+    status: active
+    date: "2026-12-09"
+    about: [groundtruth/index_code.py, index_repo]
+    chose: [static resolution with unique-name fallback]
+    rejected: [match calls by name alone]
+    decided_by: Groundtruth team
+    source: recorded while building
+
+  - id: dec:gt-real-history-demo
+    title: Demo on a real project with decisions taken from its public history
+    rationale: >-
+      A toy repo with invented decisions proves nothing. HTTPie is well known,
+      built on requests, and has real, documented debates (httpx PR #973,
+      Niquests PR #1531, the requests pin and unpin) that make the conflict
+      detection meaningful.
+    status: active
+    date: "2026-12-09"
+    about: [scripts/build_demo.sh]
+    chose: [httpie/cli with seeded public decisions]
+    rejected: [synthetic demo repo]
+    decided_by: Groundtruth team
+    source: recorded while building
+
+  - id: dec:gt-shared-cypher
+    title: Python and the browser run the same Cypher
+    rationale: >-
+      The questions live once in groundtruth/queries.py (QUERIES) and are
+      shipped inside the web export, so the viewer, the CLI and the MCP tools
+      cannot drift apart. tests/test_web_engine.mjs checks the browser engine
+      returns the same answers as Python.
+    status: active
+    date: "2026-12-09"
+    about: [groundtruth/queries.py, check_change, web/gt-engine.js]
+    chose: [single source of Cypher]
+    rejected: [separate JS query implementation]
+    decided_by: Groundtruth team
+    source: recorded while building
+
+  - id: dec:gt-viewer-force-layout
+    title: Draw the blast radius with a force-directed layout
+    rationale: First viewer iteration used a force-directed (cose) layout for the check view.
+    status: active
+    date: "2026-12-09"
+    about: [web/index.html]
+    chose: [force-directed layout]
+    decided_by: Groundtruth team
+    source: recorded while building
+
+  - id: dec:gt-viewer-lanes
+    title: Draw the blast radius in lanes (why, change, files, functions, blast radius, who)
+    rationale: >-
+      The force layout put decisions, people and code in one hairball and was
+      unreadable in a 2-minute demo. Fixed lanes read left to right as a
+      sentence: these decisions constrain this change, which touches these
+      files and functions, reaches this blast radius, and these people know it.
+    status: active
+    date: "2026-12-09"
+    about: [web/index.html]
+    chose: [lane layout]
+    rejected: [force-directed layout]
+    supersedes: dec:gt-viewer-force-layout
+    decided_by: Groundtruth team
+    source: recorded while building
+
+  - id: dec:gt-demo-langchain
+    title: Demo on LangChain instead of HTTPie
+    rationale: >-
+      The demo should be a project people working on AI recognise. LangChain
+      is mostly Python, has hundreds of contributors, and its decisions are
+      documented in pull requests, release announcements and migration
+      guides, with real replacement chains (Pydantic 1 to 2, agents to
+      create_agent, Python versions). Its monorepo of about 9,000 functions
+      also tests Groundtruth at a realistic scale.
+    status: active
+    date: "2026-12-10"
+    about: [scripts/build_demo.sh, web/index.html]
+    chose: [LangChain with seeded public decisions]
+    rejected: [httpie/cli with seeded public decisions]
+    supersedes: dec:gt-real-history-demo
+    decided_by: Groundtruth team
+    source: recorded while building
+
+  - id: dec:gt-level-by-level-blast-radius
+    title: Walk the blast radius one call level at a time
+    rationale: >-
+      A single variable-length query (CALLS*1..6) enumerates every path, which
+      took tens of seconds on a large package. Asking for the unseen callers
+      of the current frontier once per level gives the same functions and
+      distances in well under a second, in Python and in the browser.
+    status: active
+    date: "2026-12-10"
+    about: [groundtruth/queries.py, blast_radius, web/gt-engine.js]
+    chose: [one query per call level]
+    rejected: [single variable-length path query]
+    decided_by: Groundtruth team
+    source: recorded while building
+
+  - id: dec:gt-src-layout-and-decorators
+    title: Understand src layouts and functions used as decorators
+    rationale: >-
+      Many projects keep their package under src/ and apply helpers as
+      decorators. Without mapping src/pkg/mod.py to pkg.mod, imports did not
+      link; without counting decorators and imported callbacks as calls, such
+      helpers showed no dependents. Classes referenced by name are still not
+      counted as calls.
+    status: active
+    date: "2026-12-10"
+    about: [groundtruth/index_code.py, index_repo]
+    chose: [decorators and imported callbacks count as calls]
+    decided_by: Groundtruth team
+    source: recorded while building
+
+  - id: dec:gt-monorepo-roots
+    title: Index each package of a monorepo as its own import root
+    rationale: >-
+      LangChain keeps several packages in one repository (libs/core,
+      libs/langchain_v1, partner packages). Each is imported by its own name,
+      so each folder is indexed as a separate root, and their tests folders,
+      whose module names repeat across packages, are kept apart.
+    status: active
+    date: "2026-12-10"
+    about: [groundtruth/index_code.py, index_repo]
+    chose: [one import root per package]
+    rejected: [one root for the whole repository]
+    decided_by: Groundtruth team
+    source: recorded while building
+
+  - id: dec:gt-quick-tests-first
+    title: List quick, offline tests before integration tests
+    rationale: >-
+      Integration tests and benchmarks call real services or run long, so the
+      tests to run first are unit tests, closest to the change first.
+    status: active
+    date: "2026-12-10"
+    about: [groundtruth/queries.py, check_change, web/gt-engine.js]
+    chose: [unit tests first]
+    rejected: [closest tests first regardless of type]
+    decided_by: Groundtruth team
+    source: recorded while building
+
+conventions:
+  - id: conv:gt-decisions-link-code
+    text: Every decision is linked to the code it constrains (ABOUT), or it cannot surface during a check.
+    applies_to: [repo]
+    source: project rule
+  - id: conv:gt-web-matches-python
+    text: Any change to queries.py must keep tests/test_web_engine.mjs green (browser answers equal Python's).
+    applies_to: [groundtruth/queries.py, web/gt-engine.js]
+    source: project rule

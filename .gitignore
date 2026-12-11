@@ -1,0 +1,6 @@
+__pycache__/
+*.egg-info/
+node_modules/
+.cache/
+.pytest_cache/
+*.rl.lock

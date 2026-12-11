@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "groundtruth": {
+      "command": "python",
+      "args": ["-m", "groundtruth.cli", "--store", ".groundtruth/graph.rl", "mcp"]
+    }
+  }
+}
