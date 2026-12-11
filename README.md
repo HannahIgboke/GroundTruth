@@ -2,7 +2,7 @@
 
 **Check a code change against your team's past decisions before you make it: code, history, decisions and people in one Relate graph, for humans and AI coding agents.**
 
-**Try it now, nothing to install: [open the viewer](https://HannahIgboke.github.io/groundtruth/)** (loads LangChain's graph in your browser in about 5 seconds). Or run it locally in two commands: `pip install -e .` then `groundtruth demo`.
+**Try it now, nothing to install: [open the viewer](https://hannahigboke.github.io/GroundTruth/)** (loads LangChain's graph in your browser in about 5 seconds). Or run it locally in two commands: `pip install -e .` then `groundtruth demo`.
 
 ![Panel collapsed](docs/img/check-collapsed.png)
 
